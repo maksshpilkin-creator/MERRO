@@ -1,0 +1,12 @@
+{
+  "name": "kitty-shine-dtl",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "prestart": "npm run build",
+    "start": "node server.mjs",
+    "test": "npm run build && node --test"
+  }
+}
