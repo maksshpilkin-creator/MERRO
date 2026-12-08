@@ -1,36 +1,155 @@
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const comparison = document.querySelector('.compare-track')
-const scenes = [...document.querySelectorAll('.scene')]
+const studio = document.querySelector('.scenes--studio')
+const treatment = document.querySelector('.scenes--treatment')
+const studioScenes = [...document.querySelectorAll('.scenes--studio .scene')]
+const treatmentScenes = [...document.querySelectorAll('.scenes--treatment .scene')]
+const cards = [...document.querySelectorAll('.service-card')]
+const protection = document.querySelector('.protection-story')
+const layers = protection ? [...protection.querySelectorAll('.facts > article')] : []
 const video = document.querySelector('.hero-media video')
 const videoToggle = document.querySelector('.video-toggle')
 const clamp = (value) => Math.min(1, Math.max(0, value))
+const step = (value, start, end) => clamp((value - start) / (end - start))
+const ease = (value, start, end) => {
+  const amount = step(value, start, end)
+  return amount * amount * (3 - 2 * amount)
+}
+const interpolate = (value, stops, outputs) => {
+  for (let index = 1; index < stops.length; index++) {
+    if (value <= stops[index]) {
+      return outputs[index - 1] + (outputs[index] - outputs[index - 1]) * step(value, stops[index - 1], stops[index])
+    }
+  }
+  return outputs.at(-1)
+}
 let frame = 0
 let nearVideo = false
 let manualVideo = false
 let pausedByVisitor = false
 
+function updateCards() {
+  for (const card of cards) {
+    const photo = card.querySelector('.service-photo')
+    const progress = (innerHeight - photo.getBoundingClientRect().top) / innerHeight
+    const remaining = 1 - ease(progress, 0, .58)
+    card.style.setProperty('--angle-x', `${remaining * 12}%`)
+    card.style.setProperty('--angle-y', `${remaining * 16}%`)
+    card.style.setProperty('--drift', `${remaining * 2}%`)
+    card.style.setProperty('--scene-scale', 1 + remaining * .06)
+  }
+}
+
+function updateStudio() {
+  if (!studio?.hasAttribute('data-pinned')) return
+  const track = studio.getBoundingClientRect()
+  const progress = clamp((112 - track.top) / Math.max(1, track.height - studio.firstElementChild.offsetHeight))
+  const photographs = [1, ease(progress, .22, .38), ease(progress, .63, .79)]
+  const captions = [
+    1 - ease(progress, .23, .30),
+    ease(progress, .30, .38) * (1 - ease(progress, .64, .71)),
+    ease(progress, .71, .79),
+  ]
+  studio.style.setProperty('--rail', Math.max(.02, progress))
+  for (const [index, scene] of studioScenes.entries()) {
+    const opacity = captions[index]
+    scene.style.setProperty('--scene-mask', `${(1 - photographs[index]) * 100}%`)
+    scene.style.setProperty('--scene-scale', 1.035 - (index === 0 ? progress : photographs[index]) * .035)
+    scene.style.setProperty('--copy-opacity', opacity)
+    scene.style.setProperty('--copy-x', `${(1 - opacity) * 22}px`)
+    scene.querySelector('.scene-copy').setAttribute('aria-hidden', String(opacity < .5))
+  }
+}
+
+function updateTreatment() {
+  if (!treatment?.hasAttribute('data-pinned')) return
+  const progress = Math.max(0, (104 - treatment.getBoundingClientRect().top) / (innerHeight - 104))
+  for (const [index, scene] of treatmentScenes.entries()) {
+    const interval = progress - index * 1.48
+    const advance = clamp(interval / 1.48)
+    const recess = index < 2 ? clamp(interval - .48) : 0
+    scene.style.setProperty('--panel-scale', 1 - recess * .035)
+    scene.style.setProperty('--panel-radius', `${recess * 24}px`)
+    scene.style.setProperty('--panel-brightness', 1 - recess * .16)
+    scene.style.setProperty('--scene-scale', index === 1 ? 1.07 : 1.07 - advance * .07)
+    scene.style.setProperty('--photo-x', index === 1 ? `${(advance - 1) * 2}%` : '0%')
+    scene.style.setProperty('--copy-y', `${-recess * 24}px`)
+  }
+}
+
+function updateProtection() {
+  if (!protection) return
+  if (!protection.hasAttribute('data-pinned')) {
+    for (const layer of layers) {
+      const { top, height } = layer.getBoundingClientRect()
+      const interval = step(innerHeight * .95 - top, 0, height + innerHeight * .7)
+      const spread = step(interval, 0, .36)
+      layer.style.setProperty('--mobile-film-depth', `${-12 - spread * 84}px`)
+      layer.style.setProperty('--mobile-ceramic-depth', `${-24 - spread * (layer === layers.at(-1) ? 166 : 126)}px`)
+      layer.style.setProperty('--copy-y', `${44 * (1 - step(interval, 0, .4))}px`)
+    }
+    return
+  }
+  const progress = clamp((100 - protection.getBoundingClientRect().top) / (innerHeight * 2.6))
+  const active = progress < .32 ? 0 : progress < .66 ? 1 : 2
+  protection.dataset.stage = String(active)
+  protection.style.setProperty('--rail', progress)
+  protection.style.setProperty('--film-depth', `${interpolate(progress, [0, .22, .42, .62, .86], [-30, -30, -110, -110, -96])}px`)
+  protection.style.setProperty('--ceramic-depth', `${interpolate(progress, [0, .18, .29, .38, .61, .74], [-90, -150, -150, -135, -135, -190])}px`)
+  protection.style.setProperty('--film-opacity', step(progress, .26, .36))
+  protection.style.setProperty('--ceramic-opacity', Math.max(1 - step(progress, .25, .34), step(progress, .60, .72)))
+  for (const [index, layer] of layers.entries()) {
+    const start = [0, .27, .61][index]
+    const end = [.35, .69, 1][index]
+    const enter = index === 0 ? 1 : step(progress, start, start + .07)
+    const exit = index === 2 ? 0 : step(progress, end - .04, end)
+    layer.style.setProperty('--copy-opacity', Math.min(enter, 1 - exit))
+    layer.style.setProperty('--copy-y', `${(1 - enter) * 36 - exit * 28}px`)
+    layer.setAttribute('aria-hidden', String(index !== active))
+  }
+}
+
+function updateLayout() {
+  const motion = !reducedMotion.matches
+  const mobile = innerWidth < 810
+  const cardHeight = Math.min(mobile ? 720 : 728, innerHeight - (mobile ? 112 : 128))
+  for (const card of cards) {
+    const copy = card.querySelector('.service-copy')
+    const copyHeight = copy.scrollHeight
+    card.toggleAttribute('data-pinned', motion && innerHeight >= 600 && cardHeight > copyHeight + (mobile ? 282 : 64))
+  }
+  const studioHeight = Math.min(mobile ? 620 : 820, Math.max(420, innerHeight - 136))
+  const studioCopy = studioScenes.map(scene => scene.querySelector('.scene-copy').scrollHeight)
+  studio?.toggleAttribute('data-pinned', motion && innerHeight >= 600 && Math.max(...studioCopy) < studioHeight)
+  const treatmentCopy = treatmentScenes.map(scene => scene.querySelector('.scene-copy').scrollHeight)
+  treatment?.toggleAttribute('data-pinned', motion && innerHeight >= 620 && Math.max(...treatmentCopy) < innerHeight - 104)
+  protection?.toggleAttribute('data-pinned', motion && innerHeight >= 700 && protection.clientWidth >= 760)
+  if (!studio?.hasAttribute('data-pinned')) {
+    for (const scene of studioScenes) scene.querySelector('.scene-copy').removeAttribute('aria-hidden')
+  }
+  if (!protection?.hasAttribute('data-pinned')) {
+    for (const layer of layers) layer.removeAttribute('aria-hidden')
+  }
+}
+
 function updateScroll() {
   frame = 0
-  if (reducedMotion.matches) return
+  if (reducedMotion.matches || document.hidden) return
 
   if (comparison) {
     const board = comparison.firstElementChild
     const trackRect = comparison.getBoundingClientRect()
     const top = parseFloat(getComputedStyle(board).top) || 0
     const distance = Math.max(1, trackRect.height - board.offsetHeight)
-    if (trackRect.top < innerHeight && trackRect.bottom > 0) {
-      const progress = clamp((top - trackRect.top) / distance)
-      board.style.setProperty('--compare-mask', `${100 - progress * 100}%`)
-    }
+    const progress = step((top - trackRect.top) / distance, .12, .88)
+    board.style.setProperty('--compare-mask', `${100 - progress * 100}%`)
+    board.style.setProperty('--compare-edge', Number(progress > 0 && progress < 1))
   }
 
-  for (const scene of scenes) {
-    const { top, bottom } = scene.getBoundingClientRect()
-    if (top < innerHeight && bottom > 0) {
-      const progress = clamp((innerHeight - top) / (innerHeight * .85))
-      scene.style.setProperty('--scene-scale', (1 + (1 - progress) * .045).toFixed(3))
-    }
-  }
+  updateCards()
+  updateStudio()
+  updateTreatment()
+  updateProtection()
 }
 
 function scheduleScroll() {
@@ -49,6 +168,7 @@ function syncVideo() {
 
 function updateMotion() {
   document.documentElement.classList.toggle('enhanced-motion', !reducedMotion.matches)
+  updateLayout()
   scheduleScroll()
   if (video && reducedMotion.matches && !manualVideo && video.currentTime > 0) {
     video.load()
@@ -57,23 +177,27 @@ function updateMotion() {
 }
 
 if (video && 'IntersectionObserver' in window) {
+  video.muted = true
   videoToggle.hidden = false
   video.addEventListener('play', () => { videoToggle.textContent = 'Приостановить видео' })
   video.addEventListener('pause', () => { videoToggle.textContent = 'Воспроизвести видео' })
+  video.addEventListener('error', () => { videoToggle.hidden = true })
   videoToggle.addEventListener('click', () => {
     pausedByVisitor = !video.paused
     manualVideo = !pausedByVisitor
     syncVideo()
   })
   new IntersectionObserver(([entry]) => {
-    nearVideo = entry.isIntersecting
+    nearVideo = entry.isIntersecting && entry.intersectionRatio >= .05
     syncVideo()
-  }, { threshold: .12 }).observe(video)
+  }, { threshold: .05 }).observe(video)
   document.addEventListener('visibilitychange', syncVideo)
 }
 
 addEventListener('scroll', scheduleScroll, { passive: true })
-addEventListener('resize', scheduleScroll, { passive: true })
+addEventListener('resize', () => { updateLayout(); scheduleScroll() }, { passive: true })
+document.addEventListener('visibilitychange', scheduleScroll)
+document.fonts?.ready.then(() => { updateLayout(); scheduleScroll() })
 reducedMotion.addEventListener('change', updateMotion)
 updateMotion()
 
@@ -88,6 +212,27 @@ document.addEventListener('keydown', (event) => {
   expanded.open = false
   expanded.querySelector('summary').focus()
 })
+
+for (const question of document.querySelectorAll('.questions details')) {
+  let openedOnHover = false
+  question.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse' || question.open) return
+    openedOnHover = true
+    question.open = true
+  })
+  question.addEventListener('pointerleave', () => {
+    if (openedOnHover && !question.contains(document.activeElement)) question.open = false
+    openedOnHover = false
+  })
+  question.querySelector('summary').addEventListener('focus', (event) => {
+    if (event.target.matches(':focus-visible')) question.open = true
+  })
+  question.querySelector('summary').addEventListener('click', (event) => {
+    if (!openedOnHover || !question.open || event.detail === 0) return
+    openedOnHover = false
+    event.preventDefault()
+  })
+}
 
 const form = document.querySelector('.enquiry')
 if (form) {

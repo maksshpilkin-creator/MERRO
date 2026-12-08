@@ -3,8 +3,10 @@ import { contacts, faq, images, services, studio } from './content.mjs'
 
 const description = 'Профессиональный детейлинг, полировка и керамическая защита автомобилей в Санкт-Петербурге.'
 const brand = 'Kitty Shine Dtl'
+const opening = 'Безупречный блеск. Защита в каждой детали.'
 const nav = `<a href="/#services">Услуги</a><a href="/#studio">О студии</a><a href="/#enquire">Запись</a>`
-const booking = (label = 'Записаться на детейлинг') => `<a class="button" href="/#enquire">${label}<span aria-hidden="true">↗</span></a>`
+const actionLink = (label, href) => `<a class="button" href="${href}"><span>${label}</span><span class="action-arrow" aria-hidden="true">↗</span></a>`
+const booking = (label = 'Записаться на детейлинг') => actionLink(label, '/#enquire')
 const photo = (name, eager = false) => `<img src="/media/${name}.webp" alt="${images[name]}" decoding="async"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`
 
 function document(title, summary, content) {
@@ -22,9 +24,8 @@ function document(title, summary, content) {
   <a class="skip" href="#main">К содержанию</a>
   <header class="header wrap">
     <a class="wordmark" href="/">${brand}</a>
-    <nav class="main-nav" aria-label="Основное меню">${nav}</nav>
     <details class="mobile-nav">
-      <summary>Меню</summary>
+      <summary>Меню <span class="menu-grille" aria-hidden="true"></span></summary>
       <nav aria-label="Основное меню">${nav}</nav>
     </details>
   </header>
@@ -40,36 +41,36 @@ function document(title, summary, content) {
 </html>`
 }
 
-function scenes(items) {
-  return `<div class="scenes">${items.map(([name, title, copy]) => `
-    <article class="scene">
-      ${photo(name)}
+function scenes(items, variant) {
+  return `<div class="scenes scenes--${variant}"><div class="scene-deck">${items.map(([name, title, copy]) => `
+    <article class="scene"><div class="scene-panel">
+      <div class="scene-photo">${photo(name)}</div>
       <div class="scene-copy"><h3>${title}</h3><p>${copy}</p></div>
-    </article>`).join('')}
+    </div></article>`).join('')}
+    <div class="scene-rail" aria-hidden="true"></div></div>
   </div>`
 }
 
 function enquiries() {
-  return `<section class="booking" id="enquire">
+  return `<section class="booking booking--enquiry" id="enquire" aria-labelledby="enquire-title">
     <div class="wrap booking-grid">
       <div>
-        <h2>Запись на детейлинг</h2>
+        <h2 id="enquire-title">Запись на детейлинг</h2>
         <p>Выберите удобный способ связи, чтобы уточнить стоимость и подобрать время.</p>
         <div class="contact-links">
-          <a href="${contacts.tel}">${contacts.phone}</a>
-          <a href="${contacts.whatsapp}">WhatsApp</a>
-          <a href="${contacts.max}">MAX</a>
+          ${actionLink(contacts.phone, contacts.tel)}
+          ${actionLink('WhatsApp', contacts.whatsapp)}
+          ${actionLink('MAX', contacts.max)}
         </div>
         <a class="text-link" href="${contacts.maps}gallery/">Посмотреть фото работ <span aria-hidden="true">↗</span></a>
       </div>
       <form class="enquiry" action="/api/enquiry" method="post">
         <h3>Оставить заявку</h3>
-        <label>Имя<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
-        <label>Email для ответа<input name="email" type="email" autocomplete="email" required maxlength="200"></label>
-        <label>Что хотите сделать?<textarea name="message" rows="3" required minlength="5" maxlength="1500"></textarea></label>
+        <label>Имя<input name="name" autocomplete="name" placeholder="Как к вам обращаться" required minlength="2" maxlength="80"></label>
+        <label>Email для ответа<input name="email" type="email" autocomplete="email" placeholder="name@example.com" required maxlength="200"></label>
+        <label>Что хотите сделать?<textarea name="message" rows="3" placeholder="Например, полировка кузова" required minlength="5" maxlength="1500"></textarea></label>
         <div hidden><label>Сайт<input name="website" tabindex="-1" autocomplete="off"></label></div>
-        <p class="form-note">Укажите email, по которому мы можем ответить на заявку.</p>
-        <button class="button" type="submit">Отправить заявку <span aria-hidden="true">↗</span></button>
+        <button class="button" type="submit">Отправить заявку</button>
         <p class="form-status" role="status"></p>
       </form>
     </div>
@@ -79,14 +80,16 @@ function enquiries() {
 const home = document(`${brand} — детейлинг в Санкт-Петербурге`, description, `
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title">Безупречный блеск.<br>Защита в каждой детали.</h1>
-      <p>${description}</p>
-      ${booking()}
-      <a class="rating" href="${contacts.maps}"><span aria-hidden="true">★</span> 5,0 на Яндекс Картах · 46 отзывов</a>
+      <h1 id="hero-title" aria-label="${opening}">${opening.split(' ').map((word, index) => `<span aria-hidden="true" style="--word:${index}">${word}</span>`).join(' ')}</h1>
+      <div class="hero-aside">
+        <p>${description}</p>
+        ${booking()}
+        <a class="rating" href="${contacts.maps}"><span aria-hidden="true">★</span> 5,0 на Яндекс Картах · 46 отзывов</a>
+      </div>
     </div>
     <div class="hero-media">
-      <video muted loop playsinline preload="none" poster="/media/hero.webp" aria-label="Серебристое спортивное купе в студии" width="1280" height="560">
-        <source src="/media/hero.mp4" type="video/mp4">
+      <video muted loop playsinline preload="metadata" poster="/media/hero-merro.webp" aria-label="Светлое спортивное купе в студии" width="1920" height="1080">
+        <source src="/media/hero-merro.mp4" type="video/mp4">
       </video>
       <button class="video-toggle" type="button" hidden>Воспроизвести видео</button>
     </div>
@@ -100,6 +103,8 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
       <div class="compare">
         <figure><img src="/media/hood-before.webp" alt="На тёмном капоте видны мелкие царапины и мутные отражения" width="1440" height="1080" decoding="async" loading="lazy"><figcaption>До полировки</figcaption></figure>
         <figure><img src="/media/hood-after.webp" alt="На том же участке капота отражения стали чётче" width="1440" height="1080" decoding="async" loading="lazy"><figcaption>После полировки</figcaption></figure>
+        <div class="compare-edge" aria-hidden="true"></div>
+        <div class="compare-labels" aria-hidden="true"><span>До полировки</span><span>После полировки</span></div>
       </div>
     </div>
   </section>
@@ -110,8 +115,8 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
     </div>
     <div class="services">${services.map(service => `
       <a class="service-card" href="/treatments/${service.slug}">
-        ${photo(service.image)}
-        <div><h3>${service.title}</h3><p>${service.summary}</p><span class="text-link">Подробнее <span aria-hidden="true">↗</span></span></div>
+        <div class="service-photo">${(service.cardImages ?? [service.image]).map(image => `<div class="service-image">${photo(image)}</div>`).join('')}</div>
+        <div class="service-copy"><h3>${service.title}</h3><p>${service.summary}</p><span class="text-link">Подробнее <span class="action-arrow" aria-hidden="true">↗</span></span></div>
       </a>`).join('')}
     </div>
   </section>
@@ -121,11 +126,15 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
         <h2>Защита кузова</h2>
         <p>Керамика упрощает уход за кузовом, а плёнка защищает уязвимые детали от мелких сколов.</p>
       </div>
-      <dl class="facts">
-        <div><dt>Керамика для блеска</dt><dd>Покрытие усиливает блеск и облегчает регулярную мойку.</dd></div>
-        <div><dt>Плёнка от сколов</dt><dd>Прозрачная плёнка защищает детали от мелких царапин и сколов. Обсудим, какие зоны закрыть.</dd></div>
-        <div><dt>Плёнка и керамика вместе</dt><dd>Плёнка защищает детали от мелких повреждений. Совместимое керамическое покрытие упрощает уход.</dd></div>
-      </dl>
+      <div class="protection-story"><div class="protection-deck">
+        ${layerDiagram()}
+        <div class="facts">
+          <article>${layerDiagram('ceramic')}<h3>Керамика для блеска</h3><p>Покрытие усиливает блеск и облегчает регулярную мойку.</p></article>
+          <article>${layerDiagram('film')}<h3>Плёнка от сколов</h3><p>Прозрачная плёнка защищает детали от мелких царапин и сколов. Обсудим, какие зоны закрыть.</p></article>
+          <article>${layerDiagram('both')}<h3>Плёнка и керамика вместе</h3><p>Плёнка защищает детали от мелких повреждений. Совместимое керамическое покрытие упрощает уход.</p></article>
+        </div>
+        <div class="protection-rail" aria-hidden="true"></div>
+      </div></div>
       ${booking('Подобрать защиту')}
     </div>
   </section>
@@ -134,7 +143,7 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
       <h2>О студии</h2>
       <p>Бережно работаем с кузовом и салоном, используем качественные материалы и подбираем уход под состояние автомобиля.</p>
     </div>
-    ${scenes(studio)}
+    ${scenes(studio, 'studio')}
     <div class="visit">
       <div><h3>Как нас найти</h3><p>${contacts.address}</p><a class="text-link" href="${contacts.maps}">Открыть в Яндекс Картах <span aria-hidden="true">↗</span></a></div>
       <div><h3>Перед визитом</h3><p>Принимаем по предварительной записи. Напишите модель автомобиля и какую услугу хотите заказать.</p></div>
@@ -147,6 +156,42 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
     </div>
   </section>
   ${enquiries()}`)
+
+function layerDiagram(variant = 'stack') {
+  const paint = '105 346 430 210 750 347 422 500'
+  return `<div class="layer-diagram layer-diagram--${variant}" aria-hidden="true">
+    <svg viewBox="0 0 860 620" width="100%" height="100%" focusable="false">
+      <defs>
+        <linearGradient id="${variant}-paint" x2="1" y2="1">
+          <stop stop-color="#86929a"/><stop offset=".2" stop-color="#465159"/><stop offset=".55" stop-color="#15212b"/><stop offset=".72" stop-color="#65727a"/><stop offset="1" stop-color="#26353f"/>
+        </linearGradient>
+        <linearGradient id="${variant}-edge" x2="0" y2="1"><stop stop-color="#687880"/><stop offset="1" stop-color="#172127"/></linearGradient>
+        <linearGradient id="${variant}-film" x1="0" y1="1" x2="1" y2="0">
+          <stop stop-color="#578b9f" stop-opacity=".1"/><stop offset=".5" stop-color="#578b9f" stop-opacity=".38"/><stop offset="1" stop-color="#eaf2f7" stop-opacity=".62"/>
+        </linearGradient>
+        <linearGradient id="${variant}-ceramic" x2="1" y2="1">
+          <stop stop-color="#fff" stop-opacity=".72"/><stop offset=".25" stop-color="#578b9f" stop-opacity=".12"/><stop offset=".65" stop-color="#f3f9fc" stop-opacity=".48"/><stop offset="1" stop-color="#578b9f" stop-opacity=".1"/>
+        </linearGradient>
+        <radialGradient id="${variant}-shadow"><stop stop-opacity=".5"/><stop offset="1" stop-opacity="0"/></radialGradient>
+      </defs>
+      <ellipse cx="430" cy="526" rx="340" ry="64" fill="url(#${variant}-shadow)"/>
+      <path d="M105 346 422 500 750 347 750 373 422 526 105 372Z" fill="url(#${variant}-edge)" stroke="#697a85"/>
+      <polygon points="${paint}" fill="url(#${variant}-paint)" stroke="#97a6af"/>
+      <path d="M105 354 422 509 750 355" fill="none" stroke="#0b1318" stroke-width="2"/>
+      <path d="M105 362 422 517 750 364" fill="none" stroke="#b0bec6" stroke-opacity=".3"/>
+      <g class="layer--film">
+        <polygon points="${paint}" fill="url(#${variant}-film)" stroke="#c8d9e5" stroke-width="1.4"/>
+        <path d="M105 346 422 500 750 347 750 354 422 507 105 353Z" fill="#578b9f" fill-opacity=".2" stroke="#b9cdd9" stroke-opacity=".55"/>
+        <path d="M430 210 422 500 M154 365 480 231" fill="none" stroke="#fff" stroke-opacity=".23"/>
+      </g>
+      <g class="layer--ceramic">
+        <polygon points="${paint}" fill="url(#${variant}-ceramic)" stroke="#f5fbff" stroke-width=".85"/>
+        <path d="M105 346 422 500 750 347" fill="none" stroke="white" stroke-width="2.2" stroke-opacity=".8"/>
+        <path d="M129 336 445 485" fill="none" stroke="white" stroke-opacity=".2"/>
+      </g>
+    </svg>
+  </div>`
+}
 
 function servicePage(service) {
   return document(`${service.title} — ${brand}`, service.summary, `
@@ -166,9 +211,9 @@ function servicePage(service) {
         ${photo(service.image, true)}
       </div>
     </section>
-    <section class="wrap section">
-      <div class="section-head"><h2>Как проходит работа</h2></div>
-      ${scenes(service.chapters)}
+    <section class="section">
+      <div class="wrap section-head"><h2>Как проходит работа</h2></div>
+      ${scenes(service.chapters, 'treatment')}
     </section>
     <section class="protection section">
       <div class="wrap">
