@@ -41,18 +41,122 @@ test('public routes, local assets, direct CMS links and video byte ranges', asyn
       assert.equal([...html.matchAll(/<details><summary>/g)].length, 6)
       assert.equal([...html.matchAll(/class="scene"/g)].length, 3)
       assert.match(html, /<form[^>]+action="\/api\/enquiry"/)
+      const options = html.match(/<select name="service">([\s\S]*?)<\/select>/)?.[1] ?? ''
+      assert.deepEqual([...options.matchAll(/<option value="([^"]*)">/g)].map(([, value]) => value), ['', 'refine', 'protect', 'maintain'])
+      assert.match(html, /class="booking-coupe" src="\/media\/white-coupe-poster\.webp"/)
+      assert.match(html, /<iframe[^>]+src="https:\/\/yandex\.ru\/map-widget\/v1\/\?ol=biz&amp;oid=44692256518&amp;[^"]+"[^>]+title="[^"]+"/)
+      assert.match(response.headers.get('content-security-policy'), /frame-src https:\/\/yandex\.ru\/map-widget\/v1\/;/)
+      const heroMedia = html.match(/<picture class="hero-media">(.*?)<\/picture>/s)?.[1] ?? ''
+      assert.match(heroMedia, /<source media="\(prefers-reduced-motion: no-preference\)" srcset="\/media\/white-coupe-loop\.gif">/)
+      assert.match(heroMedia, /<img src="\/media\/white-coupe-poster\.webp"[^>]+width="800" height="400" fetchpriority="high">/)
+      assert.doesNotMatch(html, /hero-motion-toggle|Запустить анимацию|Остановить анимацию/)
+      assert.equal([...html.matchAll(/data-scroll-heading\b/g)].length, 3)
+      assert.match(html, /<h2 data-scroll-heading="slide-left">Защита кузова<\/h2>/)
+      assert.match(html, /<span class="hero-action-track" aria-hidden="true">/)
+    } else {
+      assert.match(html, /<section class="service-hero" aria-labelledby="treatment-title">/)
+      assert.match(html, /<div class="service-cover"><img[^>]+fetchpriority="high"/)
+      assert.match(html, /<h1 id="treatment-title" data-page-heading="slide-up">/)
+      assert.match(html, /<h2 data-scroll-heading="slide-up">Запись на детейлинг<\/h2>/)
     }
     const assets = [...new Set([...html.matchAll(/(?:src|poster)="(\/[^"]+)"/g)].map(match => match[1]))]
     for (const asset of assets) assert.equal((await fetch(url + asset, { method: 'HEAD' })).status, 200, asset)
   }
   const missing = await fetch(url + '/treatments/missing')
   assert.equal(missing.status, 404)
-  assert.match(await missing.text(), /Страница не найдена/)
+  const missingHtml = await missing.text()
+  assert.match(missingHtml, /<h1 aria-label="Страница не найдена">/)
+  assert.equal([...missingHtml.matchAll(/class="motion-letter"/g)].length, 'Страницаненайдена'.length)
   const range = await fetch(url + '/media/hero-merro.mp4', { headers: { Range: 'bytes=0-31' } })
   assert.equal(range.status, 206)
   assert.match(range.headers.get('content-range'), /^bytes 0-31\//)
   assert.equal((await range.arrayBuffer()).byteLength, 32)
   assert.equal((await fetch(url + '/fonts/manrope-600.woff2', { method: 'HEAD' })).headers.get('content-type'), 'font/woff2')
+  const gif = await fetch(url + '/media/white-coupe-loop.gif')
+  assert.equal(gif.status, 200)
+  assert.equal(gif.headers.get('content-type'), 'image/gif')
+  assert.equal(Buffer.from(await gif.arrayBuffer(), 0, 6).toString('ascii'), 'GIF89a')
+  for (const font of ['barlow-condensed-latin-500', 'roboto-condensed-cyrillic']) {
+    const response = await fetch(url + `/fonts/${font}.woff2`, { method: 'HEAD' })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'font/woff2')
+  }
+})
+
+test('hero GIF falls back on error and scroll effects respond to visibility and motion preferences', async () => {
+  const script = await readFile(new URL('./public/site.js', import.meta.url), 'utf8')
+  const poster = '/media/white-coupe-poster.webp'
+  const animation = '/media/white-coupe-loop.gif'
+  const motionListeners = []
+  const preference = { matches: true, addEventListener: (_, listener) => motionListeners.push(listener) }
+  const intersections = new Map()
+  const visibilityListeners = []
+  const pageClasses = new Set()
+  let onImageError
+  let animationRemoved = false
+  const image = {
+    currentSrc: `http://localhost${poster}`,
+    addEventListener: (type, listener) => { if (type === 'error') onImageError = listener },
+  }
+  const source = { getAttribute: () => animation, remove: () => { animationRemoved = true } }
+  const heroMedia = { querySelector: selector => selector === 'img' ? image : source }
+  const watchedElement = () => {
+    const attributes = new Set()
+    return {
+      attributes,
+      setAttribute: name => attributes.add(name),
+      toggleAttribute: (name, enabled) => enabled ? attributes.add(name) : attributes.delete(name),
+    }
+  }
+  const label = watchedElement()
+  const heading = watchedElement()
+  const elements = { '.hero-media': heroMedia, '.hero-action-label': label }
+  const document = {
+    hidden: false,
+    querySelector: selector => elements[selector] ?? null,
+    querySelectorAll: selector => selector === '[data-scroll-heading]' ? [heading] : [],
+    addEventListener: (type, listener) => { if (type === 'visibilitychange') visibilityListeners.push(listener) },
+    documentElement: { classList: { toggle: (name, enabled) => enabled ? pageClasses.add(name) : pageClasses.delete(name) } },
+  }
+  runInNewContext(script, {
+    document,
+    window: { IntersectionObserver: true },
+    IntersectionObserver: class {
+      constructor(listener) { this.listener = listener }
+      observe(target) { intersections.set(target, this.listener) }
+      unobserve(target) { intersections.delete(target) }
+    },
+    innerWidth: 1200,
+    innerHeight: 900,
+    requestAnimationFrame: () => 1,
+    addEventListener() {},
+    matchMedia: () => preference,
+  })
+  const setVisible = (target, visible) => intersections.get(target)([{ target, isIntersecting: visible, intersectionRatio: visible ? 1 : 0 }])
+  onImageError()
+  assert.equal(animationRemoved, false)
+  image.currentSrc = `http://localhost${animation}`
+  onImageError()
+  assert.equal(animationRemoved, true)
+  assert.ok(label.attributes.has('data-roll-ready'))
+  assert.ok(heading.attributes.has('data-reveal-ready'))
+  setVisible(heading, true)
+  assert.ok(heading.attributes.has('data-revealed'))
+  assert.equal(intersections.has(heading), false)
+  setVisible(label, true)
+  assert.ok(label.attributes.has('data-rolling'))
+  assert.equal(pageClasses.has('enhanced-motion'), false)
+  preference.matches = false
+  motionListeners.forEach(listener => listener())
+  assert.ok(pageClasses.has('enhanced-motion'))
+  document.hidden = true
+  visibilityListeners.forEach(listener => listener())
+  assert.equal(label.attributes.has('data-rolling'), false)
+  document.hidden = false
+  visibilityListeners.forEach(listener => listener())
+  assert.ok(label.attributes.has('data-rolling'))
+  setVisible(label, false)
+  assert.equal(label.attributes.has('data-rolling'), false)
 })
 
 test('enquiry rejects invalid requests and sends valid data to the configured transport', async t => {
@@ -67,12 +171,15 @@ test('enquiry rejects invalid requests and sends valid data to the configured tr
 
   assert.equal((await post(enquiry, { Origin: 'https://other.example.net' })).status, 403)
   assert.equal((await post({ ...enquiry, email: 'broken' })).status, 422)
+  assert.equal((await post({ ...enquiry, service: 'unknown' })).status, 422)
   assert.equal((await post({ ...enquiry, website: 'bot.example.net' })).status, 400)
   assert.equal((await post({ ...enquiry, message: 'a'.repeat(19000) })).status, 413)
   assert.deepEqual(received, [])
   assert.equal((await post(enquiry)).status, 202)
   assert.deepEqual(received, [enquiry])
-  for (let attempt = 0; attempt < 4; attempt++) assert.equal((await post(enquiry)).status, 202)
+  assert.equal((await post({ ...enquiry, service: 'refine' })).status, 202)
+  assert.deepEqual(received[1], { ...enquiry, service: 'Полировка кузова' })
+  for (let attempt = 0; attempt < 3; attempt++) assert.equal((await post(enquiry)).status, 202)
   assert.equal((await post(enquiry)).status, 429)
 })
 
@@ -147,7 +254,9 @@ test('scrolling updates photos and protection stages and respects reduced motion
     frames.shift()()
     assert.equal(variables.get('--compare-mask'), '100%')
     assert.ok(Number(scenes[0].props.get('--scene-scale')) > 1)
-    assert.equal(cardProps.get('--angle-x'), '12%')
+    assert.equal(cardProps.get('--angle-x'), '16%')
+    assert.equal(cardProps.get('--drift'), '28px')
+    assert.equal(cardProps.get('--scene-scale'), '1.12')
     if (viewport >= 700) assert.equal(protection.dataset.stage, '0')
     position -= distance / 2
     protectionTop -= viewport * 2.6 / 2
@@ -159,14 +268,14 @@ test('scrolling updates photos and protection stages and respects reduced motion
     if (viewport >= 700) assert.equal(protection.dataset.stage, '1')
     position -= distance / 2
     protectionTop -= viewport * 2.6 / 2
-    cardTop -= viewport
+    cardTop = -300
     sceneTop -= 200
     events.get('scroll')()
     frames.shift()()
     assert.equal(variables.get('--compare-mask'), '0%')
     assert.equal(scenes[2].props.get('--scene-mask'), '0%')
     assert.equal(cardProps.get('--angle-x'), '0%')
-    assert.equal(cardProps.get('--drift'), '0%')
+    assert.equal(cardProps.get('--drift'), '-28px')
     assert.equal(cardProps.get('--scene-scale'), '1')
     if (viewport >= 700) assert.equal(protection.dataset.stage, '2')
     preference.matches = true

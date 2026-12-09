@@ -4,9 +4,17 @@ import { contacts, faq, images, services, studio } from './content.mjs'
 const description = 'Профессиональный детейлинг, полировка и керамическая защита автомобилей в Санкт-Петербурге.'
 const brand = 'Kitty Shine Dtl'
 const opening = 'Безупречный блеск. Защита в каждой детали.'
+const bookingLabel = 'Записаться на детейлинг'
 const nav = `<a href="/#services">Услуги</a><a href="/#studio">О студии</a><a href="/#enquire">Запись</a>`
 const actionLink = (label, href) => `<a class="button" href="${href}"><span>${label}</span><span class="action-arrow" aria-hidden="true">↗</span></a>`
-const booking = (label = 'Записаться на детейлинг') => actionLink(label, '/#enquire')
+const booking = (label) => actionLink(label, '/#enquire')
+const words = (text) => text.split(' ').map((word, index) => `<span class="motion-word" aria-hidden="true" style="--word:${index}">${word}</span>`).join(' ')
+function letters(text) {
+  let index = 0
+  return text.split(' ').map(word => `<span class="motion-word" aria-hidden="true">${Array.from(word, letter =>
+    `<span class="motion-letter" style="--letter:${index++}">${letter}</span>`).join('')}</span>`).join(' ')
+}
+
 const photo = (name, eager = false) => `<img src="/media/${name}.webp" alt="${images[name]}" decoding="async"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`
 
 function document(title, summary, content) {
@@ -63,11 +71,18 @@ function enquiries() {
           ${actionLink('MAX', contacts.max)}
         </div>
         <a class="text-link" href="${contacts.maps}gallery/">Посмотреть фото работ <span aria-hidden="true">↗</span></a>
+        <img class="booking-coupe" src="/media/white-coupe-poster.webp" alt="" width="800" height="400" loading="lazy" decoding="async">
       </div>
       <form class="enquiry" action="/api/enquiry" method="post">
         <h3>Оставить заявку</h3>
         <label>Имя<input name="name" autocomplete="name" placeholder="Как к вам обращаться" required minlength="2" maxlength="80"></label>
         <label>Email для ответа<input name="email" type="email" autocomplete="email" placeholder="name@example.com" required maxlength="200"></label>
+        <label>Услуга
+          <select name="service">
+            <option value="">Выберите услугу</option>
+            ${services.map(({ slug, title }) => `<option value="${slug}">${title}</option>`).join('')}
+          </select>
+        </label>
         <label>Что хотите сделать?<textarea name="message" rows="3" placeholder="Например, полировка кузова" required minlength="5" maxlength="1500"></textarea></label>
         <div hidden><label>Сайт<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="button" type="submit">Отправить заявку</button>
@@ -80,23 +95,24 @@ function enquiries() {
 const home = document(`${brand} — детейлинг в Санкт-Петербурге`, description, `
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title" aria-label="${opening}">${opening.split(' ').map((word, index) => `<span aria-hidden="true" style="--word:${index}">${word}</span>`).join(' ')}</h1>
+      <div class="hero-title"><h1 id="hero-title" aria-label="${opening}">${words(opening)}</h1></div>
       <div class="hero-aside">
         <p>${description}</p>
-        ${booking()}
+        <a class="button" href="/#enquire">
+          <span class="hero-action-label"><span class="hero-action-text">${bookingLabel}</span><span class="hero-action-track" aria-hidden="true"><span>${bookingLabel}</span><span>${bookingLabel}</span></span></span>
+          <span class="action-arrow" aria-hidden="true">↗</span>
+        </a>
         <a class="rating" href="${contacts.maps}"><span aria-hidden="true">★</span> 5,0 на Яндекс Картах · 46 отзывов</a>
       </div>
     </div>
-    <div class="hero-media">
-      <video muted loop playsinline preload="metadata" poster="/media/hero-merro.webp" aria-label="Светлое спортивное купе в студии" width="1920" height="1080">
-        <source src="/media/hero-merro.mp4" type="video/mp4">
-      </video>
-      <button class="video-toggle" type="button" hidden>Воспроизвести видео</button>
-    </div>
+    <picture class="hero-media">
+      <source media="(prefers-reduced-motion: no-preference)" srcset="/media/white-coupe-loop.gif">
+      <img src="/media/white-coupe-poster.webp" alt="Светлое спортивное купе в студии" width="800" height="400" fetchpriority="high">
+    </picture>
   </section>
   <section class="comparison section" aria-labelledby="comparison-title">
     <div class="wrap section-head">
-      <h2 id="comparison-title">Капот до и после полировки</h2>
+      <h2 id="comparison-title" data-scroll-heading aria-label="Капот до и после полировки">${words('Капот до и после полировки')}</h2>
       <p>Иллюстрация эффекта полировки на одном участке кузова.</p>
     </div>
     <div class="compare-track wrap">
@@ -110,7 +126,7 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
   </section>
   <section class="wrap section" id="services">
     <div class="section-head">
-      <h2>Услуги детейлинга</h2>
+      <h2 data-scroll-heading aria-label="Услуги детейлинга">${words('Услуги детейлинга')}</h2>
       <p>Полировка кузова и керамика, защита плёнкой и уход за салоном. Стоимость каждой услуги — по запросу.</p>
     </div>
     <div class="services">${services.map(service => `
@@ -123,15 +139,15 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
   <section class="protection section">
     <div class="wrap">
       <div class="section-head">
-        <h2>Защита кузова</h2>
+        <h2 data-scroll-heading="slide-left">Защита кузова</h2>
         <p>Керамика упрощает уход за кузовом, а плёнка защищает уязвимые детали от мелких сколов.</p>
       </div>
       <div class="protection-story"><div class="protection-deck">
         ${layerDiagram()}
         <div class="facts">
-          <article>${layerDiagram('ceramic')}<h3>Керамика для блеска</h3><p>Покрытие усиливает блеск и облегчает регулярную мойку.</p></article>
-          <article>${layerDiagram('film')}<h3>Плёнка от сколов</h3><p>Прозрачная плёнка защищает детали от мелких царапин и сколов. Обсудим, какие зоны закрыть.</p></article>
-          <article>${layerDiagram('both')}<h3>Плёнка и керамика вместе</h3><p>Плёнка защищает детали от мелких повреждений. Совместимое керамическое покрытие упрощает уход.</p></article>
+          <article>${layerDiagram('ceramic')}<div class="protection-copy"><h3>Керамика для блеска</h3><p>Покрытие усиливает блеск и облегчает регулярную мойку.</p></div></article>
+          <article>${layerDiagram('film')}<div class="protection-copy"><h3>Плёнка от сколов</h3><p>Прозрачная плёнка защищает детали от мелких царапин и сколов. Обсудим, какие зоны закрыть.</p></div></article>
+          <article>${layerDiagram('both')}<div class="protection-copy"><h3>Плёнка и керамика вместе</h3><p>Плёнка защищает детали от мелких повреждений. Совместимое керамическое покрытие упрощает уход.</p></div></article>
         </div>
         <div class="protection-rail" aria-hidden="true"></div>
       </div></div>
@@ -144,9 +160,16 @@ const home = document(`${brand} — детейлинг в Санкт-Петер�
       <p>Бережно работаем с кузовом и салоном, используем качественные материалы и подбираем уход под состояние автомобиля.</p>
     </div>
     ${scenes(studio, 'studio')}
+  </section>
+  <section class="wrap section" id="visit" aria-labelledby="visit-title">
+    <h2 id="visit-title">Как нас найти</h2>
     <div class="visit">
-      <div><h3>Как нас найти</h3><p>${contacts.address}</p><a class="text-link" href="${contacts.maps}">Открыть в Яндекс Картах <span aria-hidden="true">↗</span></a></div>
-      <div><h3>Перед визитом</h3><p>Принимаем по предварительной записи. Напишите модель автомобиля и какую услугу хотите заказать.</p></div>
+      <div>
+        <p>${contacts.address}</p>
+        ${actionLink('Открыть в Яндекс Картах', contacts.maps)}
+        <div class="visit-note"><h3>Перед визитом</h3><p>Принимаем по предварительной записи. Напишите модель автомобиля и какую услугу хотите заказать.</p></div>
+      </div>
+      <iframe class="visit-map" src="${contacts.mapEmbed.replaceAll('&', '&amp;')}" title="Как добраться до Kitty Shine Dtl — Яндекс Карты" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
     </div>
   </section>
   <section class="faq section" id="faq">
@@ -194,35 +217,40 @@ function layerDiagram(variant = 'stack') {
 }
 
 function servicePage(service) {
+  const scopeImage = service.chapters.at(-1)?.[0] ?? service.image
   return document(`${service.title} — ${brand}`, service.summary, `
-    <section class="wrap service-hero section">
-      <a class="text-link" href="/#services">← Все услуги</a>
-      <div class="service-intro">
-        <div>
-          <p class="category">${service.category}</p>
-          <h1>${service.title}</h1>
+    <section class="service-hero" aria-labelledby="treatment-title">
+      <div class="service-cover">${photo(service.image, true)}</div>
+      <div class="wrap service-opening">
+        <a class="text-link" href="/#services">← Все услуги</a>
+        <p class="category">${service.category}</p>
+        <h1 id="treatment-title" data-page-heading="slide-up">${service.title}</h1>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap service-details">
+        <dl class="service-facts">
+          <div><dt>Стоимость</dt><dd>По запросу</dd></div>
+          <div><dt>Когда подходит</dt><dd>${service.suitable}</dd></div>
+        </dl>
+        <div class="service-description">
           <p>${service.description}</p>
           ${booking('Уточнить стоимость')}
-          <dl class="service-facts">
-            <div><dt>Стоимость</dt><dd>По запросу</dd></div>
-            <div><dt>Когда подходит</dt><dd>${service.suitable}</dd></div>
-          </dl>
         </div>
-        ${photo(service.image, true)}
       </div>
     </section>
     <section class="section">
       <div class="wrap section-head"><h2>Как проходит работа</h2></div>
       ${scenes(service.chapters, 'treatment')}
     </section>
-    <section class="protection section">
-      <div class="wrap">
-        <div class="section-head"><h2>Что важно знать</h2></div>
+    <section class="section">
+      <div class="wrap service-details">
+        <div class="service-scope"><h2>Что важно знать</h2>${photo(scopeImage)}</div>
         <dl class="facts">${['Что входит', 'Что ожидать', 'Уход после визита'].map((label, index) => `<div><dt>${label}</dt><dd>${service.notes[index]}</dd></div>`).join('')}</dl>
       </div>
     </section>
     <section class="booking"><div class="wrap section-head">
-      <h2>Запись на детейлинг</h2>
+      <h2 data-scroll-heading="slide-up">Запись на детейлинг</h2>
       <div><p>Пришлите модель машины, фото и название услуги. Подскажем, как начать.</p>${booking('Выбрать способ связи')}</div>
     </div></section>`)
 }
@@ -232,7 +260,7 @@ await mkdir(dist, { recursive: true })
 await cp(new URL('./public/', import.meta.url), dist, { recursive: true })
 await writeFile(new URL('index.html', dist), home)
 await writeFile(new URL('404.html', dist), document(`Страница не найдена — ${brand}`, 'Страница не найдена.', `
-  <section class="wrap section missing"><h1>Страница не найдена</h1>
+  <section class="wrap section missing"><h1 aria-label="Страница не найдена">${letters('Страница не найдена')}</h1>
   <a class="button" href="/#services">Посмотреть услуги</a></section>`))
 for (const service of services) {
   const dir = new URL(`treatments/${service.slug}/`, dist)

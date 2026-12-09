@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { services } from './content.mjs'
 
 const root = fileURLToPath(new URL('./dist', import.meta.url))
 const mime = {
@@ -11,6 +12,7 @@ const mime = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.webp': 'image/webp',
+  '.gif': 'image/gif',
   '.woff2': 'font/woff2',
   '.mp4': 'video/mp4',
 }
@@ -21,7 +23,7 @@ const unavailable = 'Приём заявок через форму пока не
 export function resendSender({ RESEND_API_KEY, ENQUIRY_FROM, ENQUIRY_TO } = process.env) {
   if (!RESEND_API_KEY || !ENQUIRY_FROM || !emailPattern.test(ENQUIRY_TO ?? '')) return undefined
 
-  return async ({ name, email, message }) => {
+  return async ({ name, email, message, service }) => {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -30,7 +32,7 @@ export function resendSender({ RESEND_API_KEY, ENQUIRY_FROM, ENQUIRY_TO } = proc
         to: [ENQUIRY_TO],
         reply_to: email,
         subject: 'Заявка на детейлинг — Kitty Shine Dtl',
-        text: `Имя: ${name}\nEmail: ${email}\n\n${message}`,
+        text: `Имя: ${name}\nEmail: ${email}\n${service ? `Услуга: ${service}\n` : ''}\n${message}`,
       }),
       signal: AbortSignal.timeout(8000),
     })
@@ -90,10 +92,13 @@ async function submit(req, res, send, rateLimit) {
   const name = fields.get('name')?.trim() ?? ''
   const email = fields.get('email')?.trim() ?? ''
   const message = fields.get('message')?.trim() ?? ''
+  const serviceSlug = fields.get('service')
+  const service = services.find(({ slug }) => slug === serviceSlug)
   if (name.length < 2 || name.length > 80 || /[\r\n]/.test(name) ||
       email.length > 200 || !emailPattern.test(email) || message.length < 5 || message.length > 1500) {
     return formResult(req, res, 422, 'Проверьте имя, email и сообщение. Заполните все три поля.')
   }
+  if (serviceSlug && !service) return formResult(req, res, 422, 'Выберите услугу из списка или оставьте это поле пустым.')
   if (fields.get('website')) return formResult(req, res, 400, 'Проверьте данные в форме и повторите отправку.')
   if (!send) return formResult(req, res, 503, unavailable)
   if (!rateLimit(req.socket.remoteAddress, email)) {
@@ -101,7 +106,7 @@ async function submit(req, res, send, rateLimit) {
     return formResult(req, res, 429, 'Слишком много попыток. Попробуйте чуть позже или позвоните в студию.')
   }
   try {
-    await send({ name, email, message })
+    await send(service ? { name, email, message, service: service.title } : { name, email, message })
     return formResult(req, res, 202, 'Заявка отправлена. Ответим на указанный email.')
   } catch {
     return formResult(req, res, 502, failed)
@@ -170,7 +175,7 @@ export function createSite(send = resendSender()) {
   }
 
   return createServer({ requestTimeout: 15_000 }, async (req, res) => {
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src https://yandex.ru/map-widget/v1/; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
     try {

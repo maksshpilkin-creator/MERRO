@@ -7,8 +7,6 @@ const treatmentScenes = [...document.querySelectorAll('.scenes--treatment .scene
 const cards = [...document.querySelectorAll('.service-card')]
 const protection = document.querySelector('.protection-story')
 const layers = protection ? [...protection.querySelectorAll('.facts > article')] : []
-const video = document.querySelector('.hero-media video')
-const videoToggle = document.querySelector('.video-toggle')
 const clamp = (value) => Math.min(1, Math.max(0, value))
 const step = (value, start, end) => clamp((value - start) / (end - start))
 const ease = (value, start, end) => {
@@ -24,19 +22,16 @@ const interpolate = (value, stops, outputs) => {
   return outputs.at(-1)
 }
 let frame = 0
-let nearVideo = false
-let manualVideo = false
-let pausedByVisitor = false
 
 function updateCards() {
   for (const card of cards) {
-    const photo = card.querySelector('.service-photo')
-    const progress = (innerHeight - photo.getBoundingClientRect().top) / innerHeight
-    const remaining = 1 - ease(progress, 0, .58)
-    card.style.setProperty('--angle-x', `${remaining * 12}%`)
-    card.style.setProperty('--angle-y', `${remaining * 16}%`)
-    card.style.setProperty('--drift', `${remaining * 2}%`)
-    card.style.setProperty('--scene-scale', 1 + remaining * .06)
+    const { top, height } = card.querySelector('.service-photo').getBoundingClientRect()
+    const progress = clamp((innerHeight - top) / (innerHeight + height))
+    const corner = 1 - step(progress, 0, .42)
+    card.style.setProperty('--angle-x', `${corner * 16}%`)
+    card.style.setProperty('--angle-y', `${corner * 20}%`)
+    card.style.setProperty('--drift', `${28 - progress * 56}px`)
+    card.style.setProperty('--scene-scale', interpolate(progress, [0, .45, 1], [1.12, 1.02, 1]))
   }
 }
 
@@ -112,16 +107,16 @@ function updateProtection() {
 function updateLayout() {
   const motion = !reducedMotion.matches
   const mobile = innerWidth < 810
-  const cardHeight = Math.min(mobile ? 720 : 728, innerHeight - (mobile ? 112 : 128))
+  const cardHeight = Math.min(mobile ? 720 : 680, innerHeight - (mobile ? 112 : 144))
   for (const card of cards) {
     const copy = card.querySelector('.service-copy')
     const copyHeight = copy.scrollHeight
     card.toggleAttribute('data-pinned', motion && innerHeight >= 600 && cardHeight > copyHeight + (mobile ? 282 : 64))
   }
   const studioHeight = Math.min(mobile ? 620 : 820, Math.max(420, innerHeight - 136))
-  const studioCopy = studioScenes.map(scene => scene.querySelector('.scene-copy').scrollHeight)
+  const studioCopy = studioScenes.map(scene => sceneCopyHeight(scene, 112))
   studio?.toggleAttribute('data-pinned', motion && innerHeight >= 600 && Math.max(...studioCopy) < studioHeight)
-  const treatmentCopy = treatmentScenes.map(scene => scene.querySelector('.scene-copy').scrollHeight)
+  const treatmentCopy = treatmentScenes.map(scene => sceneCopyHeight(scene, 150))
   treatment?.toggleAttribute('data-pinned', motion && innerHeight >= 620 && Math.max(...treatmentCopy) < innerHeight - 104)
   protection?.toggleAttribute('data-pinned', motion && innerHeight >= 700 && protection.clientWidth >= 760)
   if (!studio?.hasAttribute('data-pinned')) {
@@ -130,6 +125,13 @@ function updateLayout() {
   if (!protection?.hasAttribute('data-pinned')) {
     for (const layer of layers) layer.removeAttribute('aria-hidden')
   }
+}
+
+function sceneCopyHeight(scene, clearance) {
+  const copy = scene.querySelector('.scene-copy')
+  const { paddingTop, paddingBottom } = getComputedStyle(copy)
+  const padding = (parseFloat(paddingTop) || 0) + (parseFloat(paddingBottom) || 0)
+  return copy.scrollHeight + Math.max(0, clearance - padding)
 }
 
 function updateScroll() {
@@ -156,42 +158,49 @@ function scheduleScroll() {
   if (!frame) frame = requestAnimationFrame(updateScroll)
 }
 
-function syncVideo() {
-  if (!video) return
-  const allowed = manualVideo || !reducedMotion.matches
-  if (nearVideo && allowed && !pausedByVisitor && !document.hidden) {
-    if (video.paused) video.play().catch(() => {})
-  } else {
-    video.pause()
-  }
-}
-
 function updateMotion() {
   document.documentElement.classList.toggle('enhanced-motion', !reducedMotion.matches)
   updateLayout()
   scheduleScroll()
-  if (video && reducedMotion.matches && !manualVideo && video.currentTime > 0) {
-    video.load()
-  }
-  syncVideo()
 }
 
-if (video && 'IntersectionObserver' in window) {
-  video.muted = true
-  videoToggle.hidden = false
-  video.addEventListener('play', () => { videoToggle.textContent = 'Приостановить видео' })
-  video.addEventListener('pause', () => { videoToggle.textContent = 'Воспроизвести видео' })
-  video.addEventListener('error', () => { videoToggle.hidden = true })
-  videoToggle.addEventListener('click', () => {
-    pausedByVisitor = !video.paused
-    manualVideo = !pausedByVisitor
-    syncVideo()
-  })
-  new IntersectionObserver(([entry]) => {
-    nearVideo = entry.isIntersecting && entry.intersectionRatio >= .05
-    syncVideo()
-  }, { threshold: .05 }).observe(video)
-  document.addEventListener('visibilitychange', syncVideo)
+const heroMedia = document.querySelector('.hero-media')
+if (heroMedia) {
+  const image = heroMedia.querySelector('img')
+  const animation = heroMedia.querySelector('source')
+  const usePoster = () => {
+    if (image.currentSrc.endsWith(animation.getAttribute('srcset'))) animation.remove()
+  }
+  image.addEventListener('error', usePoster)
+  if (image.complete && !image.naturalWidth) usePoster()
+}
+
+const scrollHeadings = [...document.querySelectorAll('[data-scroll-heading]')]
+const rollingLabel = document.querySelector('.hero-action-label')
+if ((scrollHeadings.length || rollingLabel) && 'IntersectionObserver' in window) {
+  let labelInView = false
+  const updateLabel = () => rollingLabel?.toggleAttribute('data-rolling', labelInView && !document.hidden)
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const inView = entry.isIntersecting && entry.intersectionRatio >= .2
+      if (entry.target === rollingLabel) {
+        labelInView = inView
+        updateLabel()
+      } else if (inView) {
+        entry.target.setAttribute('data-revealed', '')
+        observer.unobserve(entry.target)
+      }
+    }
+  }, { threshold: .2 })
+  for (const heading of scrollHeadings) {
+    heading.setAttribute('data-reveal-ready', '')
+    observer.observe(heading)
+  }
+  if (rollingLabel) {
+    rollingLabel.setAttribute('data-roll-ready', '')
+    observer.observe(rollingLabel)
+    document.addEventListener('visibilitychange', updateLabel)
+  }
 }
 
 addEventListener('scroll', scheduleScroll, { passive: true })
@@ -205,12 +214,15 @@ const menu = document.querySelector('.mobile-nav')
 menu?.addEventListener('click', (event) => {
   if (event.target.closest('a')) menu.open = false
 })
+document.addEventListener('click', (event) => {
+  if (menu?.open && !menu.contains(event.target)) menu.open = false
+})
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return
   const expanded = event.target.closest('details[open]') ?? (menu?.open ? menu : null)
   if (!expanded) return
-  expanded.open = false
   expanded.querySelector('summary').focus()
+  expanded.open = false
 })
 
 for (const question of document.querySelectorAll('.questions details')) {

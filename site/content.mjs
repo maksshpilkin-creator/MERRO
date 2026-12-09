@@ -4,6 +4,7 @@ export const contacts = {
   whatsapp: 'https://wa.me/79990666805?text=' + encodeURIComponent('Обращение из Яндекс Карт\nЗдравствуйте! Меня заинтересовало ваше предложение'),
   max: 'https://max.ru/u/f9LHodD0cOI0xxPn8Dg5NCmPamP9qWx9CQYRp1cXeTDdNpilUXZJhST62ZQ',
   maps: 'https://yandex.com/maps/org/kitty_shine_dtl/44692256518/',
+  mapEmbed: 'https://yandex.ru/map-widget/v1/?ol=biz&oid=44692256518&z=14&scroll=false',
   address: 'Санкт-Петербург, Пискарёвский проспект, 127А',
 }
 
