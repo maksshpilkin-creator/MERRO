@@ -230,15 +230,6 @@ function playIntro(intro) {
   intro.addEventListener('animationstart', event => {
     if (event.target === intro) intro.removeAttribute('data-loading')
   })
-
-  // CSS caps the wait even if a resource stalls. Keep the first sweep intact.
-  const sweep = intro.querySelector('svg').getAnimations()[0]
-  const image = heroMedia.querySelector('img')
-  Promise.allSettled([sweep?.finished, document.fonts?.ready, image.decode?.()]).then(() => {
-    if (intro.isConnected && exit.currentTime < exit.effect.getTiming().delay) {
-      exit.effect.updateTiming({ delay: exit.currentTime })
-    }
-  })
 }
 
 const intro = document.querySelector('.intro')

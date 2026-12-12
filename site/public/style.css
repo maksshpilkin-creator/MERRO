@@ -252,7 +252,7 @@ dd { color: var(--muted); margin-top: .5em; }
     width: min(64vw, 320px, 85svh);
     mask-image: linear-gradient(105deg, #000 40%, transparent 47%, #000 50%, #0002 56%);
     mask-size: 260% 100%;
-    animation: polish 380ms cubic-bezier(.36, 0, .35, 1) both;
+    animation: polish 820ms cubic-bezier(.36, 0, .35, 1) both;
   }
   .intro[data-loading] + .hero :is(.motion-word, .button) { animation-play-state: paused; }
 }
