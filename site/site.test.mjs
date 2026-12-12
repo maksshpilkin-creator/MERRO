@@ -26,6 +26,7 @@ test('public routes, local assets, direct CMS links and video byte ranges', asyn
     const html = await response.text()
     const h1 = html.match(/<h1(?:\s[^>]*)?>(.*?)<\/h1>/s)?.[1]?.replace(/<[^>]*>/g, '')
     assert.ok(h1?.includes(heading), route)
+    assert.equal(html.includes('class="intro" aria-hidden="true"'), route === '/')
     assert.match(html, /href="\/#enquire"/)
     if (route === '/') {
       for (const destination of [...pages.keys()].slice(1)) assert.ok(html.includes(`href="${destination}"`))
@@ -157,6 +158,64 @@ test('hero GIF falls back on error and scroll effects respond to visibility and 
   assert.ok(label.attributes.has('data-rolling'))
   setVisible(label, false)
   assert.equal(label.attributes.has('data-rolling'), false)
+})
+
+test('intro waits for the sweep, fonts and coupe, but yields to the CSS deadline and user input', async () => {
+  const script = await readFile(new URL('./public/site.js', import.meta.url), 'utf8')
+  const css = await readFile(new URL('./public/style.css', import.meta.url), 'utf8')
+  assert.match(css, /animation: unveil 180ms ease-in-out 820ms forwards/)
+  const flush = () => new Promise(resolve => setImmediate(resolve))
+  function start(hash = '') {
+    const [fonts, image, sweep, exit] = Array.from({ length: 4 }, () => Promise.withResolvers())
+    const timing = { delay: 820 }
+    const events = new EventTarget()
+    const intro = {
+      isConnected: true, remove() { this.isConnected = false },
+      setAttribute() {}, addEventListener() {},
+      querySelector: () => ({ getAnimations: () => [{ finished: sweep.promise }] }),
+      getAnimations: () => [{
+        currentTime: 450, finished: exit.promise,
+        effect: { getTiming: () => timing, updateTiming: change => Object.assign(timing, change) },
+      }],
+    }
+    const media = { querySelector: () => ({ addEventListener() {}, decode: () => image.promise }) }
+    runInNewContext(script, {
+      document: {
+        fonts: { ready: fonts.promise }, documentElement: { classList: { toggle() {} } },
+        querySelector: selector => ({ '.intro': intro, '.hero-media': media })[selector],
+        querySelectorAll: () => [], addEventListener() {},
+      },
+      location: { hash }, performance, AbortController, scrollY: 0, innerWidth: 1200, innerHeight: 900,
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener: events.addEventListener.bind(events), requestAnimationFrame: () => 1,
+    })
+    return { intro, timing, events, fonts, image, sweep, exit }
+  }
+  const ready = start()
+  ready.fonts.resolve()
+  ready.image.resolve()
+  await flush()
+  assert.equal(ready.timing.delay, 820)
+  ready.sweep.resolve()
+  await flush()
+  assert.equal(ready.timing.delay, 450)
+  const failed = start()
+  failed.sweep.resolve()
+  failed.fonts.resolve()
+  failed.image.reject(new Error('GIF unavailable'))
+  await flush()
+  assert.equal(failed.timing.delay, 450)
+  const slow = start()
+  slow.sweep.resolve()
+  slow.fonts.resolve()
+  await flush()
+  assert.equal(slow.timing.delay, 820)
+  slow.exit.resolve()
+  await flush()
+  assert.equal(slow.intro.isConnected, false)
+  assert.equal(start('#enquire').intro.isConnected, false)
+  ready.events.dispatchEvent(new Event('keydown'))
+  assert.equal(ready.intro.isConnected, false)
 })
 
 test('enquiry rejects invalid requests and sends valid data to the configured transport', async t => {

@@ -210,6 +210,40 @@ document.fonts?.ready.then(() => { updateLayout(); scheduleScroll() })
 reducedMotion.addEventListener('change', updateMotion)
 updateMotion()
 
+function playIntro(intro) {
+  const exit = intro.getAnimations?.()[0]
+  if (!exit || location.hash || scrollY > 0 || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
+    intro.remove()
+    return
+  }
+
+  const events = new AbortController()
+  const dismiss = () => {
+    events.abort()
+    intro.remove()
+  }
+  for (const type of ['pointerdown', 'keydown', 'scroll']) {
+    addEventListener(type, dismiss, { passive: true, signal: events.signal })
+  }
+  exit.finished.then(dismiss, dismiss)
+  intro.setAttribute('data-loading', '')
+  intro.addEventListener('animationstart', event => {
+    if (event.target === intro) intro.removeAttribute('data-loading')
+  })
+
+  // CSS caps the wait even if a resource stalls. Keep the first sweep intact.
+  const sweep = intro.querySelector('svg').getAnimations()[0]
+  const image = heroMedia.querySelector('img')
+  Promise.allSettled([sweep?.finished, document.fonts?.ready, image.decode?.()]).then(() => {
+    if (intro.isConnected && exit.currentTime < exit.effect.getTiming().delay) {
+      exit.effect.updateTiming({ delay: exit.currentTime })
+    }
+  })
+}
+
+const intro = document.querySelector('.intro')
+if (intro) playIntro(intro)
+
 const menu = document.querySelector('.mobile-nav')
 menu?.addEventListener('click', (event) => {
   if (event.target.closest('a')) menu.open = false

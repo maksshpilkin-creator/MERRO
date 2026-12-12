@@ -230,6 +230,33 @@ dd { color: var(--muted); margin-top: .5em; }
   .missing { min-height: 640px; padding-top: 116px; }
 }
 
+.intro { display: none; }
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  @keyframes polish {
+    from { mask-position: 100% 0; }
+    to { mask-position: 0 0; }
+  }
+  @keyframes unveil {
+    to { opacity: 0; visibility: hidden; }
+  }
+  html:not(:has(:target)) .intro {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    background: var(--paper);
+    animation: unveil 180ms ease-in-out 820ms forwards;
+  }
+  .intro svg {
+    width: min(64vw, 320px, 85svh);
+    mask-image: linear-gradient(105deg, #000 40%, transparent 47%, #000 50%, #0002 56%);
+    mask-size: 260% 100%;
+    animation: polish 380ms cubic-bezier(.36, 0, .35, 1) both;
+  }
+  .intro[data-loading] + .hero :is(.motion-word, .button) { animation-play-state: paused; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @keyframes hero-word {
     from { transform: translateY(62px) skewY(4deg); opacity: .001; filter: blur(7px); }

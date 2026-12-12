@@ -93,6 +93,20 @@ function enquiries() {
 }
 
 const home = document(`${brand} — детейлинг в Санкт-Петербурге`, description, `
+  <div class="intro" aria-hidden="true">
+    <svg viewBox="68 60 660 320" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+      <g>
+        <path d="M99 293L100 242Q105 213 145 185C178 164 220 171 290 167C343 125 361 110 407 104C510 91 565 94 637 147Q681 144 695 173"/>
+        <path d="M292 167L491 171Q511 107 535 103M520 167Q532 104 555 112Q592 120 615 143Q599 157 520 167Z"/>
+        <path d="M98 307Q127 333 417 324C419 158 510 148 503 305L649 272Q658 140 698 193"/>
+        <path d="M110 219Q118 243 266 243L410 220M514 192L646 171M529 276L611 250M155 222Q242 185 345 180" stroke-width="4"/>
+        <path d="M527 175L537 158Q548 142 576 153Q577 162 546 163L538 176Z" fill="currentColor" stroke="var(--paper)" stroke-width="4"/>
+        <path d="M267 251L286 239L411 219L386 235ZM109 217L131 231L133 242L109 231ZM115 306L130 276L281 283L314 318Q179 319 115 306Z" fill="currentColor" stroke="none"/>
+        <path d="M429 310C440 365 495 342 491 263C488 191 444 196 432 287M656 280C678 322 718 267 699 215C686 181 670 215 663 254" stroke-width="9"/>
+        <path d="M451 312Q474 324 477 257M676 272Q690 263 690 225" stroke-width="4"/>
+      </g>
+    </svg>
+  </div>
   <section class="hero wrap" aria-labelledby="hero-title">
     <div class="hero-copy">
       <div class="hero-title"><h1 id="hero-title" aria-label="${opening}">${words(opening)}</h1></div>
